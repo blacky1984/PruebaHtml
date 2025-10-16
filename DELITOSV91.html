@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CONSULTA DE DELITOS - CODIGO PENAL MILITAR</title>
+    <!-- Carga de Tailwind CSS para un diseño moderno y responsive -->
+    <script src="tailwind.min.css"></script>
+    <style>
+        /* Estilo para asegurar que el contenedor de resultados principal sea scrollable (ascensor principal) */
+        #resultsContainer {
+            max-height: 70vh; /* Altura máxima para la lista de delitos */
+            overflow-y: auto;
+            /* Estilo para un scrollbar sutil (solo en navegadores compatibles) */
+            scrollbar-width: thin;
+            scrollbar-color: #003366 #f1f1f1;
+        }
+
+        /* Estilo para el ascensor interno de la descripción (solo se activa si el texto es muy largo) */
+        .description-scroll {
+            max-height: 200px; /* Limita la altura de la descripción dentro de la tarjeta */
+            overflow-y: auto;
+            padding-right: 1rem; /* Espacio para el scrollbar */
+        }
+        
+        /* Estilo general y fuente Inter */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #003366;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        /* Clases para Modo Oscuro, que se aplican al body */
+        body.dark-mode {
+            background-color: #003366;
+            color: #f5f5f5;
+        }
+        .dark-mode .app-card {
+            background-color: #2c2c2c;
+        }
+        .dark-mode header {
+            border-color: #444;
+        }
+        .dark-mode .text-blue-800 {
+            color: #FFFFFF;
+        }
+        .dark-mode input, .dark-mode select {
+            background-color: #3a3a3a;
+            border-color: #555;
+            color: #f5f5f5;
+        }
+        .dark-mode .crime-item {
+            border-color: #444;
+            background-color: #333;
+        }
+        .dark-mode .crime-item:hover {
+            background-color: #444;
+        }
+        /* Estilo para los párrafos dentro de la descripción */
+        .description-scroll p:last-child {
+            margin-bottom: 0; /* Elimina el margen inferior del último párrafo */
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-4xl mx-auto app-card bg-white p-6 md:p-8 rounded-xl shadow-2xl transition duration-300">
+       
+<header class="mb-6 pb-4 border-b border-gray-200 flex justify-between items-center"> <img src="bannerJPM.png" alt="Banner JPMP">
+            <!-- Título de la Aplicación Actualizado -->
+            <h1 class="text-2xl md:text-3xl font-extrabold text-blue-800"></h1>
+            <button id="darkModeToggle" class="p-2 rounded-full text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700 transition duration-150">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                </svg>
+            </button>
+        </header>
+
+
+        <div class="flex flex-col sm:flex-row gap-4 mb-6">
+            <!-- Campo de Búsqueda -->
+            <input type="text" id="searchInput" onkeyup="filterCrimes()" placeholder="Buscar por Delito, Artículo o Descripción..."
+                class="flex-grow p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150 shadow-sm">
+            
+            <!-- Filtro por Tipo -->
+            <select id="typeFilter" onchange="filterCrimes()"
+                class="p-3 border border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500 transition duration-150 sm:w-1/3">
+                <option value="">Todos los Tipos</option>
+                <!-- Opciones de tipo se añaden con JS -->
+            </select>
+        </div>
+
+        <!-- Contenedor de Resultados -->
+        <div id="resultsContainer" class="space-y-3 p-1">
+            <!-- Los resultados se renderizan aquí -->
+            <p class="text-center text-gray-500 mt-8">Utilice los filtros para ver los delitos.</p>
+        </div>
+
+    </div>
+
+    <script>
+        const crimes = [
+            { Delito: "Insubordinación", Tipo: "Contra la Disciplina", Articulos: "Artículo 93", Descripcion: "El que, mediante actitudes violentas en relación con orden legítima del servicio emitida con las formalidades legales, la rechace, impida que otro la cumpla, o que el superior la imparta, o lo obligue a impartirla, incurrirá en prisión de tres (3) a seis (6) años.\n\nLa pena se aumentará en una tercera parte si el acto se comete en presencia de personal de la Fuerza Pública o ante la población civil.\n\nCausales de agravación:La pena prevista en el artículo anterior se aumentará de una tercera parte a la mitad cuando la conducta se realia:\n\n1.Con el concurso de otros\n\n2.Con armas\n\n3.Frente a tropas formadas." },
+            { Delito: "Insubordinación por exigencia", Tipo: "Contra la Disciplina", Articulos: "Artículo 95", Descripcion: "El que mediante actitudes violentas haga exigencias de cualquier naturaleza al superior, incurrirá en prisión de tres (3) a seis (6) años." },
+            { Delito: "Desobediencia", Tipo: "Contra la Disciplina", Articulos: "Artículo 96", Descripcion: "El que incumpla o modifique una orden legítima del servicio impartida por su respectivo superior de acuerdo con las formalidades legales, incurrirá en prisión de dos (2) a tres (3) años." },
+            { Delito: "Desobediencia de persona retirada", Tipo: "Contra la Disciplina", Articulos: "Artículo 97", Descripcion: "El oficial o suboficial en retiro temporal o de reserva que no se presentare a la unidad correspondiente el día y hora señalados en los decretos de movilización o de llamamiento especial al servicio, incurrirá en prisión de uno (1) a dos (2) años." },
+        { Delito: "Desobediencia de reservistas", Tipo: "Contra la Disciplina", Articulos: "Artículo 98", Descripcion: "El personal que haya prestado el servicio militar obligatorio y esté en situación de reserva, que no se presentare en los términos previstos en el artículo anterior, incurrirá en prisión de seis (6) meses a un (1) año." },
+        { Delito: "Ataque al superior", Tipo: "Contra la Disciplina", Articulos: "Artículo 99", Descripcion: "El que, en actos relacionados con el servicio, ataque por vías de hecho a un superior en grado, antigüedad o categoría, incurrirá, por esa sola conducta, en prisión de uno (1) a tres (3) años." },
+        { Delito: "Ataque al inferior", Tipo: "Contra la Disciplina", Articulos: "Artículo 100", Descripcion: "El que, en actos relacionados con el servicio, ataque por vías de hecho a un inferior en grado, antigüedad o categoría, incurrirá, por esa sola conducta, en prisión de uno (1) a tres (3) años." },
+        { Delito: "Amenazas", Tipo: "Contra la Disciplina", Articulos: "Artículo 101", Descripcion: "El que, en actos relacionados con el servicio, manifieste por cualquier medio apto para difundir el pensamiento amenazas con el propósito de intimidar a superiores o inferiores, incurrirá por esta sola conducta en prisión de uno (1) a tres (3) años." },
+        { Delito: "Abandono del comando", Tipo: "Contra el Servicio", Articulos: "Artículo 102", Descripcion: "El que sin justa causa no ejerza las funciones propias del comando, jefatura o dirección por más de veinticuatro (24) horas consecutivas, en tiempo de paz, o por cualquier tiempo en estado de guerra exterior, conmoción interior o grave calamidad pública, incurrirá en la pena de que tratan los artículos siguientes.." },
+        { Delito: "Abandono de comandos superiores, jefaturas o direcciones", Tipo: "Contra el Servicio", Articulos: "Artículo 103", Descripcion: "Cuando quien ejecute la conducta descrita en el artículo anterior sea el comandante general de las Fuerzas Militares, los comandantes de fuerza, el jefe de estado maor conjunto, los comandantes de comandos conjunts y de fuerzas de tarea, el director general de la policia los comandantes de unidades operativas y tácticas y sus equivalentes en la armada y la fuerza aérea, los directores de las escuelas de formación, los comandantes de departamento de polcía y los comandantes de comandos unificados, específicos y operativos,incurrira en prisión de dos (2) a cinco (5) años." },
+        { Delito: "Abandono de comandos especiales", Tipo: "Contra el Servicio", Articulos: "Artículo 104", Descripcion: "Si cualquiera de las conductas de que trata el artículo 102 de este código fueren realizadas por los comandantes de base, patrullas, contraguerrillas, tropas de asalto, fuerzas especiales y demás unidades militares o de policía, comprometidas en operaciones relacionadas con el mantenimiento del orden público, guerra o conflicto armado, la pena será de uno (1) a tres (3) años de prisión." },
+        { Delito: "Abandono del puesto", Tipo: "Contra el Servicio", Articulos: "Artículo 105", Descripcion: "El que estando de fracción o de servicio abandone el puesto por cualquier tiempo, se duerma, se embriague o se ponga bajo los efectos de sustancias estupefacientes o psicotrópicas, incurrirá, en prisión de uno (1) a tres (3) años.\n\nSi quien realiza la conducta es el comandante, la pena se aumentará de una cuarta parte a la mitad.\n\n Artículo 106. Agravación Punitiva \n\n Si la conducta de que trata el artículo anterior se comete en tiempo de guerra o conmoción interior, la pena será de prisión de dos (2) a cinco (5) años. " },
+	{ Delito: "Abandono del servicio", Tipo: "Contra el Servicio", Articulos: "Artículo 107", Descripcion: "El oficial o suboficial de la Fuerza Pública, o el personal de agentes o del nivel ejecutivo de la Policía Nacional que abandone los deberes propios del cargo por más de cinco (5) días consecutivos, o no se presente al respectivo superior dentro del mismo término contado a partir de la fecha señalada por los reglamentos u órdenes superiores, para el cumplimiento de actos del servicio, o no se presente dentro de los cinco (5) días siguientes a la fecha del vencimiento de una licencia, permiso, vacaciones o de su cancelación comunicada legalmente, incurrirá en prisión de uno (1) a tres (3) años." },
+	{ Delito: "Abandono del servicio de soldados voluntarios o profesionales", Tipo: "Contra el Servicio", Articulos: "Artículo 108", Descripcion: "El soldado voluntario o profesional que abandone los deberes propios del servicio en campaña, operaciones militares, por cualquier tiempo, incurrirá en prisión de uno (1) a tres (3) años.\n\n La pena será de uno (1) a dos (2) años de prisión, cuando el soldado voluntario o profesional en cumplimiento de actividades propias del servicio se ausente de la unidad sin permiso por más de cinco (5) días, o cuando no se presente a los superiores respectivos dentro de los cinco (5) días siguientes a la fecha en que se cumpla un turno de salida, una licencia, una incapacidad, un permiso o terminación de comisión u otro acto del servicio o en que deba presentarse por traslado." },
+	{ Delito: "Deserción", Tipo: "Contra el Servicio", Articulos: "Artículo 109", Descripcion: "Incurrirá en prisión de ocho (8) meses a dos (2) años, quien estando incorporado al servicio militar realice alguna de las siguientes conductas:\n\n1. Se ausente sin permiso por más de cinco (5) días consecutivos del lugar donde preste su servicio.\n\n2. No se presente a los superiores respectivos dentro de los cinco (5) días siguientes a la fecha en que se cumpla un turno de salida, una licencia, una incapacidad, un permiso o terminación de comisión u otro acto del servicio o en que deba presentarse por traslado.\n\n3. Traspase sin autorización los límites señalados al campamento por el jefe de las tropas en operaciones militares.\n\n4. El prisionero de guerra que recobre su libertad hallándose en territorio nacional y no se presente en el término previsto en los numerales anteriores.\n\n5. El prisionero de guerra que recobre su libertad en territorio extranjero y no se presente ante cualquier autoridad consular o no regrese a la patria en el término de treinta (30) días, o después de haber regresado no se presente ante la autoridad militar, en el término de cinco (5) días.\n\nLos condenados por este delito, una vez cumplida la pena, continuarán cumpliendo el servicio militar por el tiempo que les falte.\n\nArtículo 110.\n\nAgravación punitiva.\n\nLa pena prevista en el artículo anterior se aumentará hasta en la mitad cuando la conducta se cometa en tiempo de guerra o conmoción interior, o ante la proximidad de rebeldes o sediciosos, y hasta el doble en tiempo de guerra exterior.\n\nArtículo 111.\n\nAtenuación punitiva.\n\nLas penas de que tratan los artículos anteriores se reducirán hasta en la mitad cuando el responsable se presentare voluntariamente dentro de los ocho (8) días siguientes a la consumación de la conducta." },
+	{ Delito: "Delito del centinela", Tipo: "Contra el Servicio", Articulos: "Artículo 112", Descripcion: "El centinela que se duerma, se embriague o se ponga bajo los efectos de sustancias estupefaciente o psicotrópicas, o falte a las consignas especiales que haya recibido, o se separe de su puesto, o se deje relevar por quien no esté legítimamente autorizado, incurrirá en prisión de uno (1) a tres (3) años.\n\nArtículo 113.Agravación punitiva\n\nSi alguna de las conductas de que trata el artículo anterior se cometiere en tiempo de guerra o conmoción interior, se impondrá prisión de uno (1) a cinco (5) años." },
+	{ Delito: "Libertad indebida de prisionero de guerra", Tipo: "Contra el Servicio", Articulos: "Artículo 114", Descripcion: "El que sin facultad o autorización ponga a un prisionero de guerra en libertad o facilite su evasión, incurrirá en prisión de uno (1) a cinco (5) años.\n\nSi la evasión se realizare por culpa del enca..." },
+	{ Delito: "Omisión en el abastecimiento", Tipo: "Contra el Servicio", Articulos: "Artículo 115", Descripcion: "El miembro de la Fuerza Pública legalmente encargado para ello que no abastezca en debida y oportuna forma a las tropas, para el cumplimiento de acciones militares o policiales, incurrirá en prisión de uno (1) a cinco (5) años de prisión..\n\nSi como consecuencia de la conducta anterior resultare algún perjuicio para las operaciones o acciones militares o policivas, la pena será de dos (2) a cinco (5) años.\n\nSi la conducta se realiza por culpa, la pena se disminuirá hasta en la mitad." },
+	{ Delito: "Inutilización voluntaria", Tipo: "Contra el Servicio", Articulos: "Artículo 116", Descripcion: "El miembro de la Fuerza Pública que se lesione o se inutilice con el propósito de eludir el cumplimiento de sus deberes militares o policiales o para obtener su retiro o reconocimiento de prestación social, incurrirá en prisión de uno (1) a dos (2) años.." },
+	{ Delito: "Cobardía", Tipo: "Contra el Servicio", Articulos: "Artículo 117", Descripcion: "El que en zonas o áreas donde se cumplan operaciones de combate o en presencia del enemigo o de delincuentes huya o de cualquier modo eluda su responsabilidad de tal manera que afecte al personal de la Fuerza Pública, incurrirá por esta sola conducta en prisión de tres (3) a seis (6) años. Si como consecuencia de la conducta sobreviniere la derrota, la pena se aumentará hasta en la mitad." },
+	{ Delito: "Cobardía en el ejercicio del mando", Tipo: "Contra el Servicio", Articulos: "Artículo 118", Descripcion: "Incurrirá en prisión de cinco (5) a veinte (20) años:\n\n1. El comandante que se rindiere al enemigo, rebeldes o sediciosos o entregare por medio de capitulaciones la propia guarnición, unidad militar o policial, buque, convoy, nave, aeronave o lo abandonare sin agotar los medios de defensa que tuviere a su disposición.\n\n2. El comandante que se rinda o adhiera al enemigo, rebeldes o sediciosos, por haber recibido órdenes de un superior ya capitulado, o que en cualquier capitulación comprometiere tropas, unidades, guarniciones militares o policiales, puestos fortificados, que no se hallaren bajo sus órdenes, o que estándolo no hubiesen quedado comprometidos en el hecho de armas y operación que originare la capitulación.\n\n3. El comandante que por cobardía cediere ante el enemigo, rebeldes, sediciosos o delincuentes, sin agotar los medios de defensa de que dispusiere, o se rindiere, si esto determinare la pérdida de una acción bélica o una operación." },
+	{ Delito: "Cobardía por omisión", Tipo: "Contra el Servicio", Articulos: "Artículo 119", Descripcion: "El que por cobardía en acción armada no acuda al lugar de la misma, debiendo hacerlo, o no permanezca en el sitio de combate, o se oculte, o simule enfermedad, incurrirá en prisión de cinco (5) a diez (10) años.." },
+	{ Delito: "Comercio con el enemigo", Tipo: "Contra el Servicio", Articulos: "Artículo 120", Descripcion: "El que comercie con el enemigo incurrirá en prisión de seis (6) a diez (10) años.\n\nSi se trata de armas, municiones u otros elementos bélicos, la pena se aumentará hasta, el doble." },
+	{ Delito: "Injuria", Tipo: "Contra el Servicio", Articulos: "Artículo 121", Descripcion: "El que haga a otro militar o policía imputaciones deshonrosas, relacionadas con los deberes militares o policiales, incurrirá en prisión de uno (1) a tres (3) años y multa de uno (1) a diez (10) salarios mínimos legales mensuales.." },
+	{ Delito: "Calumnia", Tipo: "Contra el Servicio", Articulos: "Artículo 122", Descripcion: "El que impute falsamente a otro militar o policía una conducta punible relacionada con sus deberes militares o policiales, incurrirá en prisión de uno (1) a cuatro (4) años y multa de dos (2) a veinte (20) salarios mínimos legales mensuales." },
+	{ Delito: "Injurias y calumnias indirectas", Tipo: "Contra el Servicio", Articulos: "Artículo 123", Descripcion: "A las penas previstas en los artículos anteriores, quedará sometido quien publique, reproduzca, repita injuria o calumnia imputadas por otro, o quien haga la imputación de modo impersonal o con las expresiones, se dice, se asegura, u otras semejantes.\n\nArtículo 124. Circuntancias especiales de agravación y atenuación de la pena.\n\nCuando alguno de los delitos previstos en este capítulo se cometa utilizando cualquier medio de comunicación social u otro de divulgación colectiva o en reuniones públicas, las penas respectivas se aumentarán de una sexta parte a la mitad.\n\nSi se cometen por medio de escrito dirigido exclusivamente al ofendido, o en su sola presencia, la pena imponible se reducirá hasta en la mitad.\n\nArtículo 125.Eximiente de punibilidad.\n\nEl responsable de las conductas punibles descritas en los artículos anteriores, quedará exento de pena si prueba la veracidad de las imputaciones.\n\nSin embargo, en ningún caso se admitirá prueba sobre la imputación de cualquier delito que haya sido objeto de sentencia absolutoria o cesación de procedimiento, excepto si se trata de prescripción de la acción.\n\nArtículo 126. Retractación.\n\nNo habrá lugar a punibilidad si el autor o partícipe de cualquiera de los delitos previstos en este capítulo se retractare antes de proferirse sentencia de primera o única instancia, con el consentimiento del ofendido, siempre que la publicación de la retractación se haga a costa del responsable, se cumpla en el mismo medio y con las mismas características en que se difundió la imputación o en el que señale el juez en los demás casos.\n\nNo se podrá iniciar acción penal si la retractación o rectificación se hace pública antes que el ofendido formule la respectiva querella.\n\nArtículo 127.Querella.\n\nEn los casos previstos en este capítulo solo se procederá mediante querella, presentada dentro de los seis (6) meses siguientes a la comisión de la conducta.\n\nSi la calumnia o la injuria afectan la memoria de un miembro difunto de la Fuerza Pública, la acción podrá ser intentada por la institución armada a que pertenezca o por quien compruebe interés legítimo en su protección y defensa. " },
+	{ Delito: "Ataque al centinela", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 128", Descripcion: "El que ejerza violencia contra un centinela, por esta sola conducta, incurrirá en prisión de dos (2) a cinco (5) años." },
+	{ Delito: "Falsa alarma", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 129", Descripcion: "El miembro de la Fuerza Pública que produzca o difunda Falsa Alarma para la preparación a la defensa o al combate, incurrirá en prisión de uno (1) a dos (2) años.\n\nSi a consecuencia del comportamiento a que se refiere el inciso anterior, sobreviene descontrol, pérdida de bienes u otros efectos, o la derrota de la tropa o unidad policial, la pena será de cuatro (4) a diez (10) años de prisión." },
+	{ Delito: "Revelación de secretos", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 130", Descripcion: "El miembro de la Fuerza Pública que revele documento, acto o asunto concerniente al servicio, con clasificación de seguridad secreto, o ultrasecreto, incurrirá en prisión de cinco (5) a ocho (8) años.\n\nSi la revelación fuere de documento, acto o asunto clasificado como reservado, el responsable incurrirá en prisión de dos (2) a cuatro (4)años.\n\nArtículo 131.Revelación Culposa.\n\nSi las conductas a que se refiere el artículo anterior se cometieren por culpa, la pena será de uno (1) a dos (2) años de prisión." },
+	{ Delito: "Uso indebido de uniformes", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 132", Descripcion: "El que use públicamente uniformes, insignias de grado, distintivos o condecoraciones militares o policiales que no le correspondan, incurrirá en prisión de seis (6) meses a un (1) año." },
+	{ Delito: "Fabricación, posesión y tráfico ilegal de armas de fuego, municiones y explosivos", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 133", Descripcion: "El que sin permiso de autoridad competente introduzca al país, saque de este, fabrique, transporte, repare, almacene, conserve, venda, trafique, adquiera o suministre a cualquier título, o porte armas de fuego, municiones o explosivos, incurrirá en prisión de tres (3) a cinco (5) años.\n\nSi las armas, municiones o explosivos son de uso privativo de la Fuerza Pública, la pena será de prisión de cinco (5) a diez (10) años.\n\nLa pena señalada en los incisos anteriores, se aumentará hasta en otro tanto si las conductas allí descritas se realizan a favor de rebeldes, sediciosos o grupos de delincuencia organizada." },
+	{ Delito: "Sabotaje por destrucción o inutilización", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 134", Descripcion: "El que destruya o inutilice instalaciones, buques o aeronaves de guerra, o bienes destinados a la seguridad y defensa nacional, incurrirá en prisión de cinco (5) a diez (10) años”.." },
+	{ Delito: "Sabotaje agravado", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 135", Descripcion: "El que con el propósito de obstaculizar las operaciones de la Fuerza Pública o de facilitar las del enemigo, destruya o inutilice obras, bienes destinados a la seguridad y defensa nacional o realice acciones tendientes a esos fines, incurrirá por esta sola conducta en prisión de diez (10) a veinte (20) años.." },
+	{ Delito: "Generación de pánico", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 136", Descripcion: "El integrante de una tripulación que en combate o en emergencia, diere lugar a que se produzca pánico o desorden a bordo, incurrirá en prisión de uno (1) a dos (2) años.\n\nSi a consecuencia de las conductas anteriores se causare la derrota de las fuerzas comprometidas en la acción, grave daño o pérdida del buque, aeronave, carro de combate o medio de transporte colectivo de la Fuerza Pública, la pena será de dos (2) a cinco (5) años de prisión." },
+	{ Delito: "Abandono de buque", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 137", Descripcion: "El integrante de la tripulación de un buque de la Fuerza Pública que en el momento del siniestro o después de él, lo abandonare sin orden superior, incurrirá en prisión de dos (2) a cuatro (4) años." },
+	{ Delito: "Abandono de embarcación menor", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 138", Descripcion: "El patrón de embarcación menor que hallándose en ella a flote en momentos de combate, naufragio o incendio, la abandonare sin justificación, incurrirá en prisión de dos (2) a seis (6) años." },
+	{ Delito: "Interrupción de las condicioes de seguridad", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 139", Descripcion: "El que en operaciones militares o policiales y sin autorización encienda luces, cuando exista orden de oscurecimiento total, interrumpa las condiciones impuestas de silencio de radio o emisiones electrónicas u otros sistemas de comunicación, incurrirá en prisión de uno (1) a dos (2) años.\n\nSi a consecuencia de estas conductas se produjeren graves daños o pérdidas del buque, aeronave, carro de combate o medio de transporte colectivo de la Fuerza Pública, o avería a una instalación militar o policial, la pena será de dos (2) a ocho (8) años de prisión.n\nSi la conducta se comete con culpa, la pena se disminuirá hasta en la mitad." },
+//Corte
+	{ Delito: "Introducción indebida de materiales inflamables", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 140", Descripcion: "El que sin autorización introdujere en un buque, aeronave, carro de combate o medio de transporte colectivo de la Fuerza Pública, materias explosivas o inflamables, incurrirá por esta sola conducta en prisión de seis (6) meses a un (1) año, y en prisión de uno (1) a tres (3) años cuando se produzcan daños." },
+	{ Delito: "Avería o inutilización absoluta de buque, aeronave o carro de combate o medio de transporte colectivo de la Fuerza Pública.", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 141", Descripcion: "El comandante, oficial de guardia o quien autorizadamente haga sus veces a bordo de buques, aeronaves, carro de combate o medio de transporte colectivo de la Fuerza Pública que les causare grave avería, incurrirá en prisión de dos (2) a seis (6) años.\n\nSi la avería produce la inutilización en forma absoluta para prestar los servicios a que esté destinado, incurrirá en prisión de seis (6) a doce (12) años." },
+	{ Delito: "Avería o inutilización culposa de buque, aeronave, carro de combate o medio de transporte colectivo de la Fuerza Pública.", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 142", Descripcion: "El comandante, oficial de guardia o quien autorizadamente haga sus veces, que por culpa realice las conductas descritas en el artículo anterior, incurrirá en prisión de uno (1) a tres (3) años." },
+	{ Delito: "Avería o inutilización por otros miembros de la tripulación.", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 143", Descripcion: "Artículo corregido por el artículo 2° del Decreto 4733 de 2010. El nuevo texto es el siguiente: Si las conductas a que se refieren los artículos 141 y 142 de este Código son cometidos por otros miembros de la tripulación del buque, aeronave, carro de combate o medio de transporte colectivo de la Fuerza Pública, incurrirán en las mismas penas disminuidas hasta en la tercera parte." },
+	{ Delito: "Abandono del buque por el comandante.", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 144", Descripcion: "El comandante que en caso de naufragio abandone el buque en condiciones de flotabilidad y no agotare los recursos para salvar la tripulación, armas, pertrechos, bagajes o caudales del Estado que estén bajo su responsabilidad, incurrirá en prisión de cuatro (4) a ocho (8) años." },
+	{ Delito: "Omisión en naufragio, catástrofe o siniestro", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 145", Descripcion: "El comandante que, en naufragio, catástrofe o siniestro, no agote los medios para conservar la disciplina o en caso de salvamento, no embarque a la tripulación y demás ocupantes, en las lanchas, botes o balsas disponibles, incurrirá en prisión de dos (2) a cinco (5) años." },
+	{ Delito: "Operación indebida de nave, o aeronave, carro de combate o medio de transporte colectivo de la Fuerza Pública.", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 146", Descripcion: "El que sin facultad legal o sin permiso de autoridad competente desatraque lanchas, botes, buques de guerra, o cualquier otra clase de medios de transporte marítimo o fluvial, al servicio de la Fuerza Pública, incurrirá en prisión de uno (1) a dos (2) años.\n\nEn las mismas sanciones incurrirá el que sin la debida autorización decolare aeronaves u operare carros de combate o medio de transporte colectivo al servicio de la Fuerza Pública." },
+	{ Delito: "Cambio de derrotero.", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 147", Descripcion: "El comandante de una organización de tarea naval o comandante subordinado de la misma o de buque, o el comandante de una formación aérea o aeronave, que sin justa causa se aparte del derrotero que expresamente designen las instrucciones del superior, incurrirá en prisión de dos (2) a cuatro (4) años.\n\nSi hubiere pérdida o apoderamiento de buques o aeronaves la pena será de tres (3) a seis (6) años de prisión." },
+	{ Delito: "Omisión de auxilio.", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 148", Descripcion: "El que sin justa causa omita prestar auxilio pedido por buque, aeronave civil, militar o policial, nacional o de un país amigo, y aún de un país enemigo en los casos en que haya mediado promesa de rendición, incurrirá en prisión de tres (3) a seis (6) años..\n\nSi por falta del auxilio solicitado se perdiere el buque o aeronave militar, policial o mercante con matrícula nacional, la pena se aumentará hasta en la mitad." },
+	{ Delito: "Omisión de inutilizar buque, aeronave, carro de combate o medio de transporte colectivo de la Fuerza Pública.", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 149", Descripcion: "El comandante de un buque, aeronave, carro de combate o medio de transporte colectivo de la Fuerza Pública que después de haber agotado los recursos para defenderlo o salvar a los tripulantes, no lo inutilice o destruya para impedir que caiga en poder del enemigo, incurrirá en prisión de tres (3) a seis (6) años." },
+	{ Delito: "Abandono indebido de tripulación.", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 150", Descripcion: "El comandante u oficial que, en caso de catástrofe o siniestro, abandonare el buque o aeronave de las Fuerzas Militares o de la Policía Nacional que esté a su mando, dejando la tripulación y demás ocupantes a bordo, incurrirá en prisión de tres (3) a seis (6) años.." },
+	{ Delito: "Ocultamiento de avería.", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 151", Descripcion: "El que ocultare avería que afectare la operabilidad del buque, aeronave, carro de combate o medio de transporte colectivo de la Fuerza Pública, incurrirá en prisión de uno (1) a cuatro (4) años.\n\nSi el autor de la conducta fuere el comandante del mismo, la pena se aumentará hasta en la mitad." },
+	{ Delito: "Abandono de escolta.", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 152", Descripcion: "El que estando encargado de la escolta de un buque, aeronave o convoy la abandone sin justa causa, incurrirá en prisión de dos (2) a ocho (8) años.." },
+	{ Delito: "Inducción al error al comandante.", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 153", Descripcion: "El encargado de la derrota o navegador u operador de telecomunicaciones de un buque de la Fuerza Pública, que induzca en error al comandante, incurrirá en prisión de dos (2) a cinco (5) años.\n\nSi las conductas se producen por culpa, la pena será de uno (1) a tres (3) años de prisión." },
+	{ Delito: "Indicación de dirección diferente.", Tipo: "Contra la seguridad de la fuerza pública", Articulos: "Artículo 154", Descripcion: "El que, prestando servicios de oficial de guardia en el puente, de práctico, navegante, piloto u operador de telecomunicaciones de buque o aeronave de la Fuerza Pública, indique una dirección distinta de la que debe seguir con arreglo a las instrucciones del comandante, incurrirá en prisión de uno (1) a cuatro (4) años..\n\nSi a consecuencia de la conducta anterior sobreviene perjuicio a la expedición o a las operaciones, la pena se aumentará hasta la mitad.\n\nSi las conducatas se producen por culpa, la pena será de seis (6) meses a tres (3) años de prisión." },
+	{ Delito: "Devastación.", Tipo: "Contra la población civil", Articulos: "Artículo 155", Descripcion: "El que en actos del servicio y sin justa causa, destruya edificios, templos, archivos, monumentos u otros bienes de utilidad pública; o ataque hospitales o asilos de beneficencia señalados con los signos convencionales, incurrirá en prisión de dos (2) a ocho (8) años." },
+	{ Delito: "Saqueo.", Tipo: "Contra la población civil", Articulos: "Artículo 156", Descripcion: "Los que en operación de combate se apoderen de bienes muebles, sin justa causa y en beneficio propio o de un tercero, incurrirán en prisión de tres (3) a seis (6) años." },
+	{ Delito: "Requisición arbitraria.", Tipo: "Contra la población civil", Articulos: "Artículo 157", Descripcion: "El que sin justa causa ordenare o practicare requisiciones, incurrirá en prisión de dos (2) a cinco (5) años." },
+	{ Delito: "Requisición con omisión de formalidades.", Tipo: "Contra la población civil", Articulos: "Artículo 158", Descripcion: "El que practicare requisición sin cumplir las formalidades y sin que circunstancias especiales lo obliguen a ello, incurrirá en prisión de uno (1) a tres (3) años.." },
+	{ Delito: "Exacción.", Tipo: "Contra la población civil", Articulos: "Artículo 159", Descripcion: "El que, abusando de sus funciones, obligue a persona integrante de la población civil a entregar, o poner a su disposición, cualquier clase de bien o a suscribir o entregar documentos capaces de producir efectos jurídicos, incurrirá en prisión de dos (2) a cinco (5) años." },
+	{ Delito: "Contribuciones ilegales.", Tipo: "Contra la población civil", Articulos: "Artículo 160", Descripcion: "El que sin facultad legal y sin justa causa establezca contribuciones, incurrirá en prisión de uno (1) a tres (3) años." },
+	{ Delito: "Peculado sobre bienes de dotación.", Tipo: "Delitos contra la administración pública", Articulos: "Artículo 161", Descripcion: "El que se apropie en provecho suyo o de un tercero de bienes de dotación que se le hayan confiado o entregado por un título no traslaticio de dominio, incurrirá en prisión de dos (2) a cinco (5) años cuando el valor de lo apropiado no supere diez (10) salarios mínimos legales mensuales vigentes.\n\nCuando el valor de lo apropiado supere los diez (10) salarios mínimos legales mensuales vigentes, sin exceder de veinte (20), la pena será de prisión de cinco (5) a ocho (8) años. Si el monto de lo apropiado excediere de los veinte (20) salarios mínimos legales mensuales vigentes, la pena será de seis (6) a diez (10) años de prisión.\n\nLas penas señaladas en este artículo, se aumentarán de una tercera parte a la mitad cuando la conducta se cometiere:\n\n1. Sobre armas de fuego, municiones o explosivos de uso exclusivo de la Fuerza Pública.\n\n2. En caso de depósito necesario." },
+	{ Delito: "Peculado por demora en entrega de armas, municiones y explosivos.", Tipo: "Delitos contra la administración pública", Articulos: "Artículo 162", Descripcion: "El que decomisare armas, municiones o explosivos, o las recibiere decomisadas o incautadas y sin justa causa no las entregare a la autoridad correspondiente dentro de los quince (15) días siguientes a la fecha del decomiso o recibo, incurrirá por esta sola conducta en prisión de uno (1) a dos (2) años." },
+	{ Delito: "Peculado por extensión.", Tipo: "Delitos contra la administración pública", Articulos: "Artículo 163", Descripcion: "Incurrirá en las penas previstas en los artículos anteriores y los pertinentes del Código Penal sobre la materia,el que realice cualquiera de las conductas en ellos descritas, respecto de bienes o efectos, cuya administración, custodia o tenencia, se le hayan confiado por razón o con ocasión de sus funciones y que pertenezcan o se hayan destinado para los centros de recreación, casinos o tiendas de agentes o soldados, economatos de la Fuerza Pública, o de bienes de asociaciones o fundaciones sin ánimo de lucro del ramo de Defensa Nacional.." },
+	{ Delito: "Tráfico de influencias para obtener ascensos, distinciones, traslados o comisiones..", Tipo: "Delitos contra la administración pública", Articulos: "Artículo 164", Descripcion: "El que, invocando influencias reales o simuladas, reciba, haga dar o prometer para sí o para un tercero dinero o dádiva, con el fin de obtener un ascenso, distinción, traslado o comisión del servicio, incurrirá en prisión de uno (1) a cuatro (4) años." },  
+	{ Delito: "Tráfico de influencias para obtener ascensos, distinciones, traslados o comisiones..", Tipo: "Delitos contra la administración pública", Articulos: "Artículo 164", Descripcion: "El que, invocando influencias reales o simuladas, reciba, haga dar o prometer para sí o para un tercero dinero o dádiva, con el fin de obtener un ascenso, distinción, traslado o comisión del servicio, incurrirá en prisión de uno (1) a cuatro (4) años." },
+	{ Delito: "Abuso de autoridad especial.", Tipo: "Delitos contra la administración pública", Articulos: "Artículo 165", Descripcion: "El que fuera de los casos especialmente previstos como delitos, por medio de las armas o empleando la fuerza, con violencia sobre las personas o las cosas, cometa acto arbitrario o injusto, incurrirá por esta sola conducta en prisión de uno (1) a tres (3) años." },
+ 	{ Delito: "De la omisión de apoyo especial.", Tipo: "Delitos contra la administración pública", Articulos:"Artículo 166", Descripcion: "El que sin justa causa rehúse o demore indebidamente el apoyo pedido en la forma establecida por la ley,reglamentos, directivas, planes, circulares u órdenes, por el comandante de una Fuerza, unidad, buque o aeronave, para prestar auxilio en operaciones de campaña o de control del Orden Público, incurrirá en prisión de dos (2) a cinco (5) años.\n\nLa pena prevista en el inciso anterior será de tres (3) a seis (6) años de prisión, si como consecuencia de la omisión de apoyo se produjeren perjuicios materiales para la Fuerza Pública, sin perjuicio de lo previsto para el caso del concurso de conductas punibles.\n\nSi el apoyo que trata el inciso 1° del presente artículo, se refiere a las solicitudes de las autoridades civiles, la pena imponible será prisión de uno (1) a cuatro (4) años." },
+	{ Delito: "Violación de habitación ajena.", Tipo: "Otros delitos", Articulos: "Artículo 167", Descripcion: "El miembro de la Fuerza Pública que abusando de sus funciones se introduzca o permanezca en habitación ajena o en sus dependencias inmediatas por esta sola conducta incurrirá en prisión de uno (1) a dos (2) años.." },
+	{ Delito: "Hurto de armas y bienes de defensa.", Tipo: "Otros delitos", Articulos: "Artículo 168", Descripcion: "Artículo reubicado como artículo 154a por el artículo 100 de la Ley 1765 de 2015.\n\nArtículo 154a. Hurto de armas y bienes de defensa. Artículo adicionado por el artículo 100 de la Ley 1765 de 2015. El nuevo texto es el siguiente: El que se apodere de armas, municiones, material de guerra o efectos o bienes destinados a la seguridad o defensa nacional, con el propósito de obtener provecho para sí o para otro, incurrirá en prisión de siete (7) a quince (15) años." },
+	{ Delito: "Hurto de uso.", Tipo: "Otros delitos", Articulos: "Artículo 169", Descripcion: "Cuando el apoderamiento se cometiere con el fin de hacer uso de la cosa, y esta se restituyere en término no mayor de veinticuatro (24) horas, la pena será de prisión de seis (6) a ocho (8) meses.\n\n Cuando la cosa se restituye con daño o deterioro grave, la pena se aumentará hasta la mitad." },
+	{ Delito: "Daño en bien ajeno.", Tipo: "Otros delitos", Articulos: "Artículo 170", Descripcion: "El que destruya, inutilice, haga desaparecer o de cualquier otro modo dañe bien ajeno, mueble o inmueble, incurrirá en prisión de seis (6) a doce (12) meses. Cuando el monto del daño exceda de diez (10) salarios mínimos mensuales legales la pena se incrementará hasta en otro tanto, siempre que la conducta no constituya delito sancionado con pena mayor." },
+	{ Delito: "Delitos comunes.", Tipo: "Delitos comunes", Articulos: "Artículo 171", Descripcion: "Cuando un miembro de la Fuerza Pública, en servicio activo y en relación con el mismo servicio, cometa delito previsto en el Código Penal Ordinario o leyes complementarias, será investigado y juzgado de conformidad con las disposiciones del Código Penal Militar.." },
+        ];
+
+        let availableTypes = [];
+
+        // Función para cambiar el modo oscuro
+        document.getElementById('darkModeToggle').addEventListener('click', () => {
+            document.body.classList.toggle('dark-mode');
+        });
+
+        function renderCrimes(data) {
+            const container = document.getElementById('resultsContainer');
+            container.innerHTML = ''; // Limpiar resultados anteriores
+
+            if (data.length === 0) {
+                container.innerHTML = '<p class="text-center text-xl text-gray-500 py-10">No se encontraron delitos que coincidan con los filtros.</p>';
+                return;
+            }
+
+            data.forEach(crime => {
+                const item = document.createElement('div');
+                item.className = 'crime-item bg-white p-4 rounded-lg shadow-md hover:shadow-lg transition duration-200 border border-gray-100';
+                
+                // Aplicar estilos de modo oscuro si está activo
+                if (document.body.classList.contains('dark-mode')) {
+                    item.classList.remove('bg-white', 'border-gray-100');
+                    item.classList.add('bg-gray-800', 'border-gray-700');
+                }
+
+                // 1. Procesar la descripción para manejar párrafos (\n\n)
+                const formattedDescription = crime.Descripcion
+                    .split('\n\n') // Divide por doble salto de línea (párrafo)
+                    .map(p => p.trim())
+                    .filter(p => p.length > 0)
+                    .map(p => `<p class="mb-3 text-sm leading-relaxed">${p}</p>`) // Usa <p> con margen inferior para espaciado sencillo
+                    .join(''); 
+
+                item.innerHTML = `
+                    <div class="flex flex-wrap items-baseline gap-x-4 mb-1">
+                        <!-- Título del Delito (más grande) -->
+                        <h2 class="text-xl font-extrabold text-blue-800 dark:text-blue-300">${crime.Delito}</h2>
+                        <!-- Artículo (Azul, más grande que la descripción pero menor que el delito) -->
+                        <span class="text-base font-bold text-indigo-600 dark:text-indigo-400">${crime.Articulos}</span>
+                    </div>
+                    
+                    <div class="flex justify-between items-center mb-2">
+                        <!-- Tipo de Delito -->
+                        <span class="text-sm font-semibold text-gray-600 dark:text-gray-400 px-3 py-1 bg-gray-100 dark:bg-gray-700 rounded-full">${crime.Tipo}</span>
+                    </div>
+
+                    <!-- Descripción Completa con Párrafos y Ascensor Interno -->
+                    <div class="description-scroll pt-2 border-t border-gray-200 dark:border-gray-700 mt-2">
+                        ${formattedDescription}
+                    </div>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        function filterCrimes() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const selectedType = document.getElementById('typeFilter').value;
+
+            const filteredData = crimes.filter(crime => {
+                const searchMatch = (
+                    crime.Delito.toLowerCase().includes(searchTerm) ||
+                    crime.Articulos.toLowerCase().includes(searchTerm) ||
+                    crime.Descripcion.toLowerCase().includes(searchTerm)
+                );
+
+                const typeMatch = (selectedType === "" || crime.Tipo === selectedType);
+
+                return searchMatch && typeMatch;
+            });
+
+            renderCrimes(filteredData);
+        }
+
+        function initializeFilters() {
+            // Asegura que solo se usan los tipos válidos
+            const uniqueTypes = [...new Set(crimes.map(crime => crime.Tipo))].filter(Boolean).sort();
+            availableTypes = uniqueTypes;
+
+            const typeFilterSelect = document.getElementById('typeFilter');
+            
+            // Limpia opciones existentes para evitar duplicados
+            typeFilterSelect.innerHTML = '<option value="">Todos los Tipos</option>'; 
+            
+            uniqueTypes.forEach(type => {
+                const option = document.createElement('option');
+                option.value = type;
+                option.textContent = type;
+                typeFilterSelect.appendChild(option);
+            });
+            
+            filterCrimes(); // Llama a filterCrimes para renderizar por primera vez
+        }
+
+        window.onload = initializeFilters;
+
+    </script>
+</body>
+</html>
